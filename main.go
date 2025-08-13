@@ -28,8 +28,9 @@ func main() {
 	// Initialize database
 	db, err := database.Init(cfg.DatabaseURL)
 	if err != nil {
-		log.Fatal("Failed to connect to database:", err)
+		log.Fatal("Failed to connect to MongoDB:", err)
 	}
+	defer db.Close()
 
 	// Initialize services
 	apiService := services.NewAPIService(cfg.ExternalAPIURL, cfg.APITimeout)

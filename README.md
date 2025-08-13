@@ -5,7 +5,7 @@ A high-performance Go backend service that fetches exchange rate data from the C
 ## 🚀 Features
 
 - **CBE API Integration**: Fetches exchange rate data from Commercial Bank of Ethiopia API
-- **Database Storage**: Stores fetched data in SQLite database using GORM
+- **Database Storage**: Stores fetched data in MongoDB database using native driver
 - **Change Rate Tracking**: Automatically calculates and stores price changes from previous data
 - **Custom Response Formatting**: Returns enhanced responses with additional metrics
 - **RESTful API**: Clean REST API endpoints with proper error handling
@@ -105,14 +105,14 @@ go run main.go
 
 Environment variables (copy `env.example` to `.env`):
 
-| Variable                 | Default     | Description                |
-| ------------------------ | ----------- | -------------------------- |
-| `PORT`                   | 8080        | Server port                |
-| `DATABASE_URL`           | sqlite.db   | Database connection string |
-| `EXTERNAL_API_URL`       | CBE API URL | External API endpoint      |
-| `CACHE_DURATION_MINUTES` | 60          | Cache duration in minutes  |
-| `API_TIMEOUT_SECONDS`    | 60          | API request timeout        |
-| `ENVIRONMENT`            | development | App environment            |
+| Variable                 | Default                   | Description               |
+| ------------------------ | ------------------------- | ------------------------- |
+| `PORT`                   | 8080                      | Server port               |
+| `DATABASE_URL`           | mongodb://localhost:27017 | MongoDB connection string |
+| `EXTERNAL_API_URL`       | CBE API URL               | External API endpoint     |
+| `CACHE_DURATION_MINUTES` | 60                        | Cache duration in minutes |
+| `API_TIMEOUT_SECONDS`    | 60                        | API request timeout       |
+| `ENVIRONMENT`            | development               | App environment           |
 
 ## 🌐 API Endpoints
 
@@ -196,15 +196,17 @@ curl http://localhost:8080/api/v1/health
 
 ## 🗄️ Database Schema
 
-### ExchangeRate Table
+### MongoDB Collections
 
-- `id`: Primary key (auto-increment)
+#### ExchangeRate Collection
+
+- `_id`: MongoDB ObjectID (primary key)
 - `date`: Date of the exchange rates
-- `exchange_rates`: JSON array containing detailed exchange rate information
+- `exchange_rates`: Array containing detailed exchange rate information
 - `published_at`: When the data was published by CBE
+- `last_published_at`: Previous update timestamp
 - `created_at`: Record creation timestamp
 - `updated_at`: Record update timestamp
-- `deleted_at`: Soft delete timestamp
 
 ### Exchange Rate Details
 
@@ -260,11 +262,35 @@ docker-compose up --build
 ### Production Considerations
 
 1. **Environment Variables**: Use proper environment management
-2. **Database**: Consider using PostgreSQL or MySQL for production
+2. **Database**: MongoDB Atlas for cloud-hosted MongoDB
 3. **Logging**: Implement structured logging
 4. **Monitoring**: Add metrics and health checks
 5. **Security**: Implement authentication and rate limiting
 6. **SSL/TLS**: Use HTTPS in production
+
+## 🚀 Deployment
+
+### Render (Recommended)
+
+The easiest way to deploy this application is using Render's Blueprint deployment:
+
+1. **Fork/Clone** this repository to your GitHub account
+2. **Connect** to [Render.com](https://render.com)
+3. **Create Blueprint** and select this repository
+4. **Deploy** - Render will automatically:
+   - Create a MongoDB database
+   - Deploy the Go application
+   - Configure environment variables
+   - Set up SSL certificates
+
+For detailed deployment instructions, see [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md).
+
+### Other Platforms
+
+- **Heroku**: Use Heroku's MongoDB add-on
+- **DigitalOcean**: Deploy with App Platform
+- **AWS**: Use ECS with DocumentDB
+- **Google Cloud**: Use Cloud Run with Firestore
 
 ## 🔧 Development
 

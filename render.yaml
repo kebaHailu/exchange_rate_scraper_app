@@ -1,0 +1,34 @@
+services:
+  # MongoDB Database
+  - type: mongodb
+    name: exchange-rate-mongodb
+    plan: free
+    ipAllowList: []
+    maxDatabases: 1
+
+  # Go Application
+  - type: web
+    name: exchange-rate-scraper
+    env: docker
+    plan: free
+    region: oregon
+    buildCommand: docker build -t exchange-rate-scraper .
+    startCommand: docker run -p $PORT:8080 exchange-rate-scraper
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DATABASE_URL
+        fromService:
+          name: exchange-rate-mongodb
+          type: mongodb
+          property: connectionString
+      - key: EXTERNAL_API_URL
+        value: https://combanketh.et/cbeapi/daily-exchange-rates?_limit=1&_sort=Date%3ADESC&csrt=9779594423328154562
+      - key: CACHE_DURATION_MINUTES
+        value: 60
+      - key: API_TIMEOUT_SECONDS
+        value: 60
+      - key: ENVIRONMENT
+        value: production
+    healthCheckPath: /api/v1/health
+    autoDeploy: true

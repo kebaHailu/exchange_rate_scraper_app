@@ -1,46 +1,75 @@
 package services
 
 import (
+	"context"
+	"exchange-rate-scraper/internal/database"
 	"exchange-rate-scraper/internal/models"
+	"time"
 
-	"gorm.io/gorm"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 // DataService handles database operations
 type DataService struct {
-	db *gorm.DB
+	db *database.MongoDB
 }
 
 // NewDataService creates a new DataService instance
-func NewDataService(db *gorm.DB) *DataService {
+func NewDataService(db *database.MongoDB) *DataService {
 	return &DataService{db: db}
 }
 
 // StoreExchangeRate stores exchange rate data in the database
 func (s *DataService) StoreExchangeRate(exchangeRate *models.ExchangeRate) error {
-	result := s.db.Create(exchangeRate)
-	if result.Error != nil {
-		return result.Error
+	collection := s.db.GetCollection("exchange_rates")
+	
+	// Set timestamps
+	now := time.Now()
+	if exchangeRate.ID.IsZero() {
+		exchangeRate.ID = primitive.NewObjectID()
 	}
-	return nil
+	exchangeRate.CreatedAt = now
+	exchangeRate.UpdatedAt = now
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := collection.InsertOne(ctx, exchangeRate)
+	return err
 }
 
 // GetLatestExchangeRate retrieves the most recent exchange rate data
 func (s *DataService) GetLatestExchangeRate() (*models.ExchangeRate, error) {
+	collection := s.db.GetCollection("exchange_rates")
+	
+	opts := options.FindOne().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
 	var exchangeRate models.ExchangeRate
-	result := s.db.Order("created_at desc").First(&exchangeRate)
-	if result.Error != nil {
-		return nil, result.Error
+	err := collection.FindOne(ctx, bson.M{}, opts).Decode(&exchangeRate)
+	if err != nil {
+		return nil, err
 	}
 	return &exchangeRate, nil
 }
 
 // GetLatestExchangeRateByPublishedAt retrieves the latest exchange rate by published_at time
 func (s *DataService) GetLatestExchangeRateByPublishedAt() (*models.ExchangeRate, error) {
+	collection := s.db.GetCollection("exchange_rates")
+	
+	opts := options.FindOne().SetSort(bson.D{{Key: "published_at", Value: -1}})
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
 	var exchangeRate models.ExchangeRate
-	result := s.db.Order("published_at desc").First(&exchangeRate)
-	if result.Error != nil {
-		return nil, result.Error
+	err := collection.FindOne(ctx, bson.M{}, opts).Decode(&exchangeRate)
+	if err != nil {
+		return nil, err
 	}
 	return &exchangeRate, nil
 }
@@ -77,30 +106,59 @@ func (s *DataService) CalculateChangeRates(currentRates []models.ExchangeRateDet
 
 // GetAllExchangeRates retrieves all exchange rate records
 func (s *DataService) GetAllExchangeRates() ([]models.ExchangeRate, error) {
+	collection := s.db.GetCollection("exchange_rates")
+	
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	cursor, err := collection.Find(ctx, bson.M{}, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
 	var exchangeRates []models.ExchangeRate
-	result := s.db.Order("created_at desc").Find(&exchangeRates)
-	if result.Error != nil {
-		return nil, result.Error
+	if err = cursor.All(ctx, &exchangeRates); err != nil {
+		return nil, err
 	}
 	return exchangeRates, nil
 }
 
 // GetExchangeRatesByBase retrieves exchange rates filtered by base currency
 func (s *DataService) GetExchangeRatesByBase(base string) ([]models.ExchangeRate, error) {
+	collection := s.db.GetCollection("exchange_rates")
+	
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	cursor, err := collection.Find(ctx, bson.M{"base": base}, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
 	var exchangeRates []models.ExchangeRate
-	result := s.db.Where("base = ?", base).Order("created_at desc").Find(&exchangeRates)
-	if result.Error != nil {
-		return nil, result.Error
+	if err = cursor.All(ctx, &exchangeRates); err != nil {
+		return nil, err
 	}
 	return exchangeRates, nil
 }
 
 // GetExchangeRateByID retrieves a specific exchange rate by ID
-func (s *DataService) GetExchangeRateByID(id uint) (*models.ExchangeRate, error) {
+func (s *DataService) GetExchangeRateByID(id primitive.ObjectID) (*models.ExchangeRate, error) {
+	collection := s.db.GetCollection("exchange_rates")
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
 	var exchangeRate models.ExchangeRate
-	result := s.db.First(&exchangeRate, id)
-	if result.Error != nil {
-		return nil, result.Error
+	err := collection.FindOne(ctx, bson.M{"_id": id}).Decode(&exchangeRate)
+	if err != nil {
+		return nil, err
 	}
 	return &exchangeRate, nil
 } 

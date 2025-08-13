@@ -64,15 +64,16 @@ func (h *Handler) ExchangeRate(w http.ResponseWriter, r *http.Request) {
 	
 
 	// Compare published_at timestamps to see if there's actually new data
-	if latestStored.PublishedAt.Before(apiResponse.PublishedAt) {
+	if latestStored != nil && latestStored.PublishedAt.Before(apiResponse.PublishedAt) {
 		// There's new data, we should store as a new record
 		previousRates = latestStored.ExchangeRates
-	} else {
+	} else if latestStored != nil {
 		// No new data, return the stored data (even if it's older than cache duration)
 		response := h.createCustomResponse(latestStored)
 		h.sendJSONResponse(w, http.StatusOK, response)
 		return
 	}
+	// If latestStored is nil, we have no previous data, so we'll update with empty previousRates
 
 	// Calculate change rates if we have previous data
 	var exchangeRatesWithChanges []models.ExchangeRateDetail
@@ -87,7 +88,11 @@ func (h *Handler) ExchangeRate(w http.ResponseWriter, r *http.Request) {
 		Date:          apiResponse.Date,
 		ExchangeRates: exchangeRatesWithChanges,
 		PublishedAt:   apiResponse.PublishedAt,
-		LastPublishedAt: latestStored.PublishedAt,
+	}
+	
+	// Set LastPublishedAt only if we have previous data
+	if latestStored != nil {
+		exchangeRate.LastPublishedAt = latestStored.PublishedAt
 	}
 
 	// Store in database
