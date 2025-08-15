@@ -87,8 +87,8 @@ Is data < 60 minutes old?
               Compare published_at timestamps
               ↓
               Is CBE data newer?
-              ├─ YES → Update DB, calculate changes, return (2.1s)
-              └─ NO  → Return existing data, no update (1.8s)
+              ├─ YES → Update DB, calculate changes, return (500ms)
+              └─ NO  → Return existing data, no update (300ms)
 ```
 
 ## 📈 Efficiency Benefits
